@@ -7771,10 +7771,17 @@ function App() {
             ? { backgroundColor: 'oklch(0.15 0 0)' }
             : isH2hLarge
             ? {
-                top: '4vh',
-                left: '4vw',
-                width: '92vw',
-                height: '92vh',
+                // Owner ask, 2026-10-29: the bottom gamelog row needed more
+                // scrolling than felt right to reach. This is sport-wide —
+                // H2hView (and this isH2hLarge sizing) is shared by every
+                // sport's h2h, not an NBA-only view — so a small gutter trim
+                // here covers all of them. Still a gutter, not full-screen
+                // (see the 2026-10-13 comment above); just a slightly
+                // smaller one than before (4vh/4vw -> 2.5vh/3vw).
+                top: '2.5vh',
+                left: '3vw',
+                width: '94vw',
+                height: '95vh',
                 backgroundColor: 'oklch(0.15 0 0)',
                 border: '1px solid oklch(0.30 0 0)',
               }
