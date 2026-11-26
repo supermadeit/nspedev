@@ -1,4 +1,4 @@
-import { createContext, isValidElement, useContext, useState, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
+import { createContext, isValidElement, useContext, useState, useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import hitlistData from '@/assets/data/hitlist.json'
 import leaderboardData from '@/assets/data/leaderboard.json'
@@ -482,6 +482,27 @@ function leaderboardSportLabel(kind: string): string {
 // flag just gates the desktop render and the live fetch that only it used.
 // Flip to true to bring it back exactly as it was.
 const SHOW_HOMEPAGE_LEADERBOARD = false
+
+// Homepage "under construction" mode (owner ask, 2026-11-26 — the backend
+// at api.nspe.dev is down, so nothing these controls lead to can work).
+// One switch: shows the {under.construction} tag at the top center and
+// greys out + disables every homepage control that needs the backend
+// (search bar, {search}/{build}, {chat}/{pocket}/{learn.nspe}/
+// {sample-queries}/{why.nspe}, the bottom nav row, {sign-up}). {log-in}/
+// account stays live on purpose — auth runs on Supabase, not the downed
+// backend, and existing users still need a way into their account.
+// Flip to false to restore every control exactly as it was.
+const SITE_UNDER_CONSTRUCTION = true
+const UC_GREY = 'oklch(0.42 0 0)'
+const UC_TITLE = 'under construction — temporarily unavailable'
+// Spread onto a <button> AFTER its own props so `title` wins.
+const UC_BUTTON_PROPS = SITE_UNDER_CONSTRUCTION ? { disabled: true, title: UC_TITLE } : {}
+// Wraps a control's normal inline style. Inline opacity:1 also cancels the
+// hover:opacity-80 class, so a disabled control doesn't react to hover.
+function ucStyle(style: CSSProperties): CSSProperties {
+  if (!SITE_UNDER_CONSTRUCTION) return style
+  return { ...style, color: UC_GREY, borderColor: 'oklch(0.3 0 0)', boxShadow: 'none', opacity: 1, cursor: 'not-allowed' }
+}
 
 const LEADERBOARD_SCORE_TOOLTIP = 'Composite ranking value based on recent and season form'
 
@@ -7483,6 +7504,25 @@ function App() {
             site-wide tutorial is a separate, future thing). */}
       </div>
 
+      {/* {under.construction} tag — top center, between the logo and
+          {log-in} (see SITE_UNDER_CONSTRUCTION). Amber rather than the
+          site's cyan/green so it reads as a status notice, not a link. */}
+      {SITE_UNDER_CONSTRUCTION && (
+        <div
+          role="status"
+          className={`absolute left-1/2 -translate-x-1/2 z-20 rounded border font-mono font-bold whitespace-nowrap select-none ${
+            isMobile ? 'top-[26px] px-2 py-0.5 text-[11px]' : 'top-6 px-3 py-1 text-[13px]'
+          }`}
+          style={{
+            color: 'oklch(0.86 0.16 85)',
+            borderColor: 'oklch(0.86 0.16 85 / 0.55)',
+            backgroundColor: 'oklch(0.86 0.16 85 / 0.08)',
+          }}
+        >
+          {'{under.construction}'}
+        </div>
+      )}
+
       <div
         className={
           isMobile
@@ -7504,9 +7544,11 @@ function App() {
             on mobile, now moved (see above). */}
         {!isMobile && !user && (
           <a
-            href="/signup"
+            href={SITE_UNDER_CONSTRUCTION ? undefined : '/signup'}
+            aria-disabled={SITE_UNDER_CONSTRUCTION || undefined}
+            title={SITE_UNDER_CONSTRUCTION ? UC_TITLE : undefined}
             className="font-mono font-bold text-[14px] underline hover:opacity-80 transition-opacity whitespace-nowrap"
-            style={{ color: 'oklch(0.85 0.15 195)' }}
+            style={ucStyle({ color: 'oklch(0.85 0.15 195)' })}
           >
             {'{sign-up}'}
           </a>
@@ -8336,7 +8378,8 @@ function App() {
                   type="button"
                   onClick={() => setIsLearnOpen(true)}
                   className="absolute -top-6 right-0 font-mono font-bold text-[12px] underline hover:opacity-80 transition-opacity whitespace-nowrap"
-                  style={{ color: 'oklch(0.90 0.18 195)' }}
+                  style={ucStyle({ color: 'oklch(0.90 0.18 195)' })}
+                  {...UC_BUTTON_PROPS}
                 >
                   {'{learn.nspe}'}
                 </button>
@@ -8345,7 +8388,8 @@ function App() {
                   data-tour="tour-sample-queries"
                   onClick={() => setIsSampleQueriesOpen(true)}
                   className="absolute -top-6 left-0 font-mono font-bold text-[12px] underline hover:opacity-80 transition-opacity whitespace-nowrap"
-                  style={{ color: 'oklch(0.65 0.12 145)' }}
+                  style={ucStyle({ color: 'oklch(0.65 0.12 145)' })}
+                  {...UC_BUTTON_PROPS}
                 >
                   {'{sample-queries}'}
                 </button>
@@ -8380,7 +8424,9 @@ function App() {
                     }}
                     onFocus={() => setIsMobileDropdownDismissed(false)}
                     onKeyDown={handleSearchSubmit}
-                    className="flex-1 min-w-0 h-full bg-transparent text-foreground font-mono text-[16px] outline-none"
+                    disabled={SITE_UNDER_CONSTRUCTION}
+                    title={SITE_UNDER_CONSTRUCTION ? UC_TITLE : undefined}
+                    className="flex-1 min-w-0 h-full bg-transparent text-foreground font-mono text-[16px] outline-none disabled:cursor-not-allowed"
                   />
                   {/* Voice-to-text (owner ask, 2026-10-17). Renders nothing
                       on browsers without SpeechRecognition. targetRef
@@ -8391,13 +8437,15 @@ function App() {
                       start — same effect a native keystroke-driven caret
                       move already gets for free, just replicated for text
                       that arrives programmatically instead. */}
-                  <VoiceInputButton
-                    getBaseText={() => searchValue}
-                    onTranscript={setSearchValue}
-                    targetRef={searchInputRef}
-                    onListeningChange={setIsSearchMicListening}
-                    className="p-1.5 flex-none"
-                  />
+                  {!SITE_UNDER_CONSTRUCTION && (
+                    <VoiceInputButton
+                      getBaseText={() => searchValue}
+                      onTranscript={setSearchValue}
+                      targetRef={searchInputRef}
+                      onListeningChange={setIsSearchMicListening}
+                      className="p-1.5 flex-none"
+                    />
+                  )}
                 </div>
                 {!searchValue && (
                   // Owner ask, 2026-10-18: nudge "{SPORTS}{WORLD} IS YOURS"
@@ -8441,7 +8489,8 @@ function App() {
                   type="button"
                   onClick={runSearchFromInput}
                   className="h-[52px] shrink-0 rounded-lg border border-border px-6 font-mono text-[14px] hover:opacity-80 transition-opacity"
-                  style={{ color: 'oklch(0.90 0.18 195)', boxShadow: SEARCH_GLOW }}
+                  style={ucStyle({ color: 'oklch(0.90 0.18 195)', boxShadow: SEARCH_GLOW })}
+                  {...UC_BUTTON_PROPS}
                 >
                   search
                 </button>
@@ -8457,7 +8506,8 @@ function App() {
                   data-tour="tour-build"
                   onClick={() => setIsBuilderOpen(true)}
                   className="h-[52px] shrink-0 rounded-lg border px-6 font-mono text-[14px] hover:opacity-80 transition-opacity"
-                  style={{ color: 'oklch(0.85 0.15 195)', borderColor: 'oklch(0.85 0.15 195)' }}
+                  style={ucStyle({ color: 'oklch(0.85 0.15 195)', borderColor: 'oklch(0.85 0.15 195)' })}
+                  {...UC_BUTTON_PROPS}
                 >
                   build
                 </button>
@@ -8496,7 +8546,8 @@ function App() {
                       type="button"
                       onClick={openChatComposer}
                       className="font-mono font-bold text-[12px] underline hover:opacity-80 transition-opacity whitespace-nowrap"
-                      style={{ color: 'oklch(0.78 0.18 145)' }}
+                      style={ucStyle({ color: 'oklch(0.78 0.18 145)' })}
+                      {...UC_BUTTON_PROPS}
                     >
                       {'{chat}'}
                     </button>
@@ -8517,7 +8568,8 @@ function App() {
                     onClick={openPockets}
                     title={user ? 'Your saved results' : 'Log in to use pockets'}
                     className="font-mono font-bold text-[12px] underline hover:opacity-80 transition-opacity whitespace-nowrap"
-                    style={{ color: 'oklch(0.85 0.15 195)', opacity: user ? 1 : 0.45 }}
+                    style={ucStyle({ color: 'oklch(0.85 0.15 195)', opacity: user ? 1 : 0.45 })}
+                    {...UC_BUTTON_PROPS}
                   >
                     {'{pocket}'}
                   </button>
@@ -8547,18 +8599,22 @@ function App() {
                     }}
                     onFocus={() => setIsDesktopDropdownDismissed(false)}
                     onKeyDown={handleSearchSubmit}
-                    className="flex-1 min-w-0 h-full bg-transparent text-foreground font-mono text-[16px] outline-none"
+                    disabled={SITE_UNDER_CONSTRUCTION}
+                    title={SITE_UNDER_CONSTRUCTION ? UC_TITLE : undefined}
+                    className="flex-1 min-w-0 h-full bg-transparent text-foreground font-mono text-[16px] outline-none disabled:cursor-not-allowed"
                   />
                   {/* Voice-to-text (owner ask, 2026-10-17), including the
                       caret-follow targetRef (2026-10-18) — see the mobile
                       input's own fuller comment above. */}
-                  <VoiceInputButton
-                    getBaseText={() => searchValue}
-                    onTranscript={setSearchValue}
-                    targetRef={searchInputRef}
-                    onListeningChange={setIsSearchMicListening}
-                    className="p-1.5 flex-none"
-                  />
+                  {!SITE_UNDER_CONSTRUCTION && (
+                    <VoiceInputButton
+                      getBaseText={() => searchValue}
+                      onTranscript={setSearchValue}
+                      targetRef={searchInputRef}
+                      onListeningChange={setIsSearchMicListening}
+                      className="p-1.5 flex-none"
+                    />
+                  )}
                 </div>
                 {!searchValue && (
                   <div
@@ -8594,7 +8650,8 @@ function App() {
                 type="button"
                 onClick={runSearchFromInput}
                 className="h-[52px] shrink-0 rounded-lg border border-border px-5 font-mono text-[14px] hover:opacity-80 transition-opacity"
-                style={{ color: 'oklch(0.90 0.18 195)', boxShadow: SEARCH_GLOW }}
+                style={ucStyle({ color: 'oklch(0.90 0.18 195)', boxShadow: SEARCH_GLOW })}
+                {...UC_BUTTON_PROPS}
               >
                 search
               </button>
@@ -8604,7 +8661,8 @@ function App() {
                 data-tour="tour-build"
                 onClick={() => setIsBuilderOpen(true)}
                 className="h-[52px] shrink-0 rounded-lg border px-5 font-mono text-[14px] hover:opacity-80 transition-opacity"
-                style={{ color: 'oklch(0.85 0.15 195)', borderColor: 'oklch(0.85 0.15 195)' }}
+                style={ucStyle({ color: 'oklch(0.85 0.15 195)', borderColor: 'oklch(0.85 0.15 195)' })}
+                {...UC_BUTTON_PROPS}
               >
                 build
               </button>
@@ -8640,7 +8698,8 @@ function App() {
                 onClick={openPockets}
                 title={user ? 'Your saved results' : 'Log in to use pockets'}
                 className="font-mono font-bold text-[14px] underline hover:opacity-80 transition-opacity whitespace-nowrap"
-                style={{ color: 'oklch(0.85 0.15 195)', opacity: user ? 1 : 0.45 }}
+                style={ucStyle({ color: 'oklch(0.85 0.15 195)', opacity: user ? 1 : 0.45 })}
+                {...UC_BUTTON_PROPS}
               >
                 {'{pocket}'}
               </button>
@@ -8649,7 +8708,8 @@ function App() {
                 type="button"
                 onClick={() => setIsLearnOpen(true)}
                 className="font-mono font-bold text-[14px] underline hover:opacity-80 transition-opacity whitespace-nowrap"
-                style={{ color: 'oklch(0.90 0.18 195)' }}
+                style={ucStyle({ color: 'oklch(0.90 0.18 195)' })}
+                {...UC_BUTTON_PROPS}
               >
                 {'{learn.nspe}'}
               </button>
@@ -8684,7 +8744,8 @@ function App() {
                   type="button"
                   onClick={openChatComposer}
                   className="font-mono font-bold text-[13px] underline hover:opacity-80 transition-opacity whitespace-nowrap"
-                  style={{ color: 'oklch(0.78 0.18 145)' }}
+                  style={ucStyle({ color: 'oklch(0.78 0.18 145)' })}
+                  {...UC_BUTTON_PROPS}
                 >
                   {'{chat}'}
                 </button>
@@ -8716,7 +8777,8 @@ function App() {
                 data-tour="tour-sample-queries"
                 onClick={() => setIsSampleQueriesOpen(true)}
                 className="font-mono font-bold text-[13px] underline hover:opacity-80 transition-opacity whitespace-nowrap"
-                style={{ color: 'oklch(0.65 0.12 145)' }}
+                style={ucStyle({ color: 'oklch(0.65 0.12 145)' })}
+                {...UC_BUTTON_PROPS}
               >
                 {'{sample-queries}'}
               </button>
@@ -8733,7 +8795,8 @@ function App() {
                 type="button"
                 onClick={() => navigate('/why.nspe')}
                 className="font-mono font-bold text-[13px] underline hover:opacity-80 transition-opacity whitespace-nowrap"
-                style={{ color: 'oklch(0.78 0.18 145)' }}
+                style={ucStyle({ color: 'oklch(0.78 0.18 145)' })}
+                {...UC_BUTTON_PROPS}
               >
                 {'{why.nspe}'}
               </button>
@@ -8908,10 +8971,13 @@ function App() {
           per the owner's own instruction; mobile's homepage keeps just
           {leaderboard} as its one entry point (swapped back in, 2026-10-19). */}
       {!isMobile && (
-        <div className="absolute z-20 flex items-center gap-4" style={{ bottom: '52px', right: '440px' }}>
-          <SportsSwitcher label="charts" variant="charts" direction="up" triggerSizePx={15} />
-          <SportsSwitcher label="team.metrics" variant="metrics" direction="up" triggerSizePx={15} />
-          <SportsSwitcher label="rankings" direction="up" triggerSizePx={15} />
+        // Sits against the right edge now (owner ask, 2026-11-26) — the 440px
+        // offset only ever existed to clear the 420px {leaderboard} panel,
+        // and comes back automatically if that panel is un-shelved.
+        <div className="absolute z-20 flex items-center gap-4" style={{ bottom: '52px', right: SHOW_HOMEPAGE_LEADERBOARD ? '440px' : '16px' }}>
+          <SportsSwitcher label="charts" variant="charts" direction="up" triggerSizePx={15} disabled={SITE_UNDER_CONSTRUCTION} />
+          <SportsSwitcher label="team.metrics" variant="metrics" direction="up" triggerSizePx={15} disabled={SITE_UNDER_CONSTRUCTION} />
+          <SportsSwitcher label="rankings" direction="up" triggerSizePx={15} disabled={SITE_UNDER_CONSTRUCTION} />
           {/* {vs.goalie} — NHL skater-vs-goalie top rankings (owner ask,
               2026-10-27). Plain link, not a SportsSwitcher popup — this is
               a single NHL-only destination, not a per-sport menu. The page
@@ -8924,7 +8990,8 @@ function App() {
             type="button"
             onClick={() => navigate('/nhl.vs.goalie')}
             className="font-mono font-bold underline hover:opacity-80 transition-opacity whitespace-nowrap"
-            style={{ color: 'oklch(0.85 0.15 195)', fontSize: '15px' }}
+            style={ucStyle({ color: 'oklch(0.85 0.15 195)', fontSize: '15px' })}
+            {...UC_BUTTON_PROPS}
           >
             {'{vs.goalie}'}
           </button>
@@ -9050,13 +9117,14 @@ function App() {
               off-screen there (owner report, 2026-10-19), so it opens
               rightward instead. team.metrics/{vs.goalie} sit further right
               with room to spare and are unchanged. */}
-          <SportsSwitcher label="charts" variant="charts" direction="up" align="left" />
-          <SportsSwitcher label="team.metrics" variant="metrics" direction="up" />
+          <SportsSwitcher label="charts" variant="charts" direction="up" align="left" disabled={SITE_UNDER_CONSTRUCTION} />
+          <SportsSwitcher label="team.metrics" variant="metrics" direction="up" disabled={SITE_UNDER_CONSTRUCTION} />
           <button
             type="button"
             onClick={() => navigate('/nhl.vs.goalie')}
             className="font-mono font-bold text-[14px] underline hover:opacity-80 transition-opacity whitespace-nowrap"
-            style={{ color: 'oklch(0.85 0.15 195)' }}
+            style={ucStyle({ color: 'oklch(0.85 0.15 195)' })}
+            {...UC_BUTTON_PROPS}
           >
             {'{vs.goalie}'}
           </button>

@@ -96,6 +96,7 @@ export function SportsSwitcher({
   variant = 'rankings',
   triggerSizePx = 14,
   align = 'right',
+  disabled = false,
 }: {
   current?: SportKey
   label?: string
@@ -103,6 +104,9 @@ export function SportsSwitcher({
   variant?: 'rankings' | 'charts' | 'metrics'
   triggerSizePx?: number
   align?: 'left' | 'right'
+  /** Greyed-out, non-opening trigger — the homepage's under-construction
+   * mode (see SITE_UNDER_CONSTRUCTION in App.tsx). */
+  disabled?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -124,8 +128,14 @@ export function SportsSwitcher({
       <button
         type="button"
         onClick={() => setOpen((p) => !p)}
+        disabled={disabled}
+        title={disabled ? 'under construction — temporarily unavailable' : undefined}
         className="font-mono font-bold underline hover:opacity-80 transition-opacity whitespace-nowrap"
-        style={{ color: ACCENT, fontSize: `${triggerSizePx}px` }}
+        style={
+          disabled
+            ? { color: 'oklch(0.42 0 0)', fontSize: `${triggerSizePx}px`, opacity: 1, cursor: 'not-allowed' }
+            : { color: ACCENT, fontSize: `${triggerSizePx}px` }
+        }
         aria-label="Switch sport"
       >
         {`{${label}}`}
