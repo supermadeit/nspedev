@@ -488,7 +488,8 @@ const SHOW_HOMEPAGE_LEADERBOARD = false
 // One switch: shows the {under.construction} tag at the top center and
 // greys out + disables every homepage control that needs the backend
 // (search bar, {search}/{build}, {chat}/{pocket}/{learn.nspe}/
-// {sample-queries}/{why.nspe}, the bottom nav row, {sign-up}). {log-in}/
+// {sample-queries}/{why.nspe}, the bottom nav row, {sign-up}), and swaps
+// the bottom ticker's {hitlist} rows for the same notice. {log-in}/
 // account stays live on purpose — auth runs on Supabase, not the downed
 // backend, and existing users still need a way into their account.
 // Flip to false to restore every control exactly as it was.
@@ -5897,6 +5898,7 @@ function App() {
   // comment in databaseApi.ts. Backend's live file is `.rows` (an envelope),
   // not the bare array the bundled hitlist.json is, hence the unwrap here.
   useEffect(() => {
+    if (SITE_UNDER_CONSTRUCTION) return
     let cancelled = false
     fetchHitlist()
       .then((data) => {
@@ -6269,9 +6271,18 @@ function App() {
     tickerPausedRef.current = isTickerPaused
   }, [isTickerPaused])
 
-  const tickerText = hitlistEntries
-    .map(formatTickerEntry)
-    .join('    ★    ')
+  // Under construction (see SITE_UNDER_CONSTRUCTION): the strip scrolls the
+  // {under.construction} notice instead of {hitlist} rows — with the backend
+  // down the only rows available are the bundled 9/27 snapshot, and stale
+  // player lines read as current. Repeated 12x so one copy is still wider
+  // than any real viewport, which the seamless 3-copy wrap below relies on.
+  // The hitlist state/fetch/formatter are untouched and come back with the
+  // flag.
+  const tickerText = SITE_UNDER_CONSTRUCTION
+    ? Array(12).fill('{under.construction}').join('    ★    ')
+    : hitlistEntries
+      .map(formatTickerEntry)
+      .join('    ★    ')
 
   // Continuous ticker scroll driven by requestAnimationFrame.
   // 3 copies are rendered; we translate by exactly one copy's width then wrap modulo,
@@ -9431,7 +9442,7 @@ function App() {
           ref={tickerRef}
           className="whitespace-nowrap font-mono text-[13px] py-2 transition-opacity"
           style={{
-            color: 'oklch(0.85 0.15 195)',
+            color: SITE_UNDER_CONSTRUCTION ? 'oklch(0.86 0.16 85)' : 'oklch(0.85 0.15 195)',
             willChange: 'transform',
             opacity: isTickerPaused ? 0.6 : 1,
           }}
