@@ -476,6 +476,13 @@ function leaderboardSportLabel(kind: string): string {
   return m ? m[1].toLowerCase() : kind
 }
 
+// Homepage {leaderboard} panel: shelved 2026-11-26 (owner ask — coming off
+// the homepage, replacement still to be decided). Shelve-don't-delete: the
+// panel, its mobile modal, state and helpers all stay in this file; this
+// flag just gates the desktop render and the live fetch that only it used.
+// Flip to true to bring it back exactly as it was.
+const SHOW_HOMEPAGE_LEADERBOARD = false
+
 const LEADERBOARD_SCORE_TOOLTIP = 'Composite ranking value based on recent and season form'
 
 // The old streak_type/streak_label glossary (STREAK_TOKEN_LABELS,
@@ -5916,6 +5923,7 @@ function App() {
   // "stale beats broken" call as the bundled fallback itself already made.
   const [leaderboard, setLeaderboard] = useState<LeaderboardPayload>(leaderboardData as unknown as LeaderboardPayload)
   useEffect(() => {
+    if (!SHOW_HOMEPAGE_LEADERBOARD) return
     let cancelled = false
     fetchNflLeaderboardHeat()
       .then((data) => {
@@ -8923,7 +8931,7 @@ function App() {
         </div>
       )}
 
-      {!isMobile && leaderboard?.rows?.length > 0 && (
+      {SHOW_HOMEPAGE_LEADERBOARD && !isMobile && leaderboard?.rows?.length > 0 && (
         <div
           className="absolute right-4 z-20 rounded-md overflow-hidden"          style={{
             bottom: '44px',
